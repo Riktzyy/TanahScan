@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TanahScan – Analisis Topografi Cikarang</title>
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <!-- Leaflet Draw CSS -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css" />
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg:        #0d1117;
+      --surface:   #161c27;
+      --surface2:  #1e2738;
+      --surface3:  #243047;
+      --border:    rgba(255,255,255,0.07);
+      --accent:    #4ade80;
+      --accent2:   #facc15;
+      --danger:    #f87171;
+      --text:      #e2e8f0;
+      --muted:     #64748b;
+      --font-head: 'Syne', sans-serif;
+      --font-body: 'DM Sans', sans-serif;
+      --radius:    10px;
+      --shadow:    0 8px 32px rgba(0,0,0,0.5);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; }
+    body { font-family: var(--font-body); background: var(--bg); color: var(--text); }
+
+    #app { display: flex; flex-direction: column; height: 100vh; }
+
+    /* Header */
+    #header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 18px; height: 52px;
+      background: var(--surface); border-bottom: 1px solid var(--border);
+      flex-shrink: 0; z-index: 1000;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-icon {
+      width: 30px; height: 30px;
+      background: linear-gradient(135deg, #4ade80, #16a34a);
+      border-radius: 8px; display: flex; align-items: center;
+      justify-content: center; font-size: 15px;
+    }
+    .brand-name { font-family: var(--font-head); font-weight: 800; font-size: 17px; letter-spacing: -0.4px; }
+    .brand-name span { color: var(--accent); }
+    .brand-area {
+      font-size: 10px; color: var(--muted);
+      background: var(--surface2); padding: 2px 8px;
+      border-radius: 20px; border: 1px solid var(--border);
+    }
+    .badge {
+      font-size: 10px; padding: 3px 9px; border-radius: 20px; font-weight: 600;
+      background: rgba(74,222,128,0.12); color: var(--accent);
+      border: 1px solid rgba(74,222,128,0.25);
+    }
+
+    /* Main */
+    #main { display: flex; flex: 1; overflow: hidden; position: relative; }
+    #map { flex: 1; height: 100%; }
+
+    /* Sidebar */
+    #sidebar {
+      width: 315px; flex-shrink: 0;
+      background: var(--surface); border-left: 1px solid var(--border);
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .sb-scroll { flex: 1; overflow-y: auto; }
+    .sb-scroll::-webkit-scrollbar { width: 4px; }
+    .sb-scroll::-webkit-scrollbar-thumb { background: var(--surface3); border-radius: 2px; }
+
+    .sec { padding: 14px 16px; border-bottom: 1px solid var(--border); }
+    .sec-title {
+      font-family: var(--font-head); font-size: 10px; font-weight: 700;
+      letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); margin-bottom: 10px;
+    }
+
+    /* Instruction box */
+    .instr-box {
+      background: linear-gradient(135deg, rgba(74,222,128,0.07), rgba(74,222,128,0.02));
+      border: 1px solid rgba(74,222,128,0.18); border-radius: var(--radius);
+      padding: 13px;
+    }
+    .instr-head { font-family: var(--font-head); font-size: 12px; font-weight: 700; color: var(--accent); margin-bottom: 10px; text-align:center; }
+    .instr-step { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 7px; font-size: 11px; color: var(--text); }
+    .step-num {
+      width: 17px; height: 17px; border-radius: 50%; background: var(--accent);
+      color: #0d1117; font-weight: 800; font-size: 9px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    /* Buttons */
+    #btn-draw {
+      width: 100%; padding: 10px; border-radius: var(--radius);
+      background: var(--accent); color: #0d1117;
+      font-family: var(--font-head); font-size: 13px; font-weight: 700;
+      border: none; cursor: pointer; display: flex; align-items: center;
+      justify-content: center; gap: 8px; margin-top: 10px; transition: all 0.2s;
+    }
+    #btn-draw:hover { background: #22c55e; transform: translateY(-1px); }
+    #btn-draw.drawing { background: var(--danger); }
+    #btn-draw.drawing:hover { background: #ef4444; }
+
+    .btn-ghost {
+      width: 100%; padding: 8px; background: transparent;
+      border: 1px solid var(--border); border-radius: var(--radius);
+      font-size: 12px; color: var(--muted); cursor: pointer;
+      font-family: var(--font-body); transition: all 0.2s; margin-top: 6px;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .btn-ghost:hover { border-color: var(--danger); color: var(--danger); }
+    .btn-ghost.normal:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* Result */
+    #result-card {
+      background: var(--surface2); border-radius: var(--radius);
+      border: 1px solid var(--border); overflow: hidden; transition: border-color 0.3s;
+    }
+    #result-card.active { border-color: rgba(74,222,128,0.3); }
+    #result-card.loading { border-color: rgba(74,222,128,0.3); animation: pulse 1.4s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+
+    .ph { padding: 22px 16px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    .ph-icon { font-size: 28px; opacity: 0.2; }
+    .ph-text { font-size: 12px; color: var(--muted); line-height: 1.6; }
+
+    /* Stats grid */
+    .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--border); }
+    .stat-cell { background: var(--surface2); padding: 11px 13px; }
+    .stat-lbl { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; font-weight: 600; margin-bottom: 3px; }
+    .stat-val { font-family: var(--font-head); font-size: 20px; font-weight: 800; line-height: 1; }
+    .stat-val.g { color: var(--accent); }
+    .stat-val.y { color: var(--accent2); }
+    .stat-val.r { color: var(--danger); }
+    .stat-val.b { color: #60a5fa; }
+    .stat-sub { font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+    /* Breakdown */
+    .bk { padding: 12px 14px; }
+    .bk-title { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; font-weight: 600; margin-bottom: 9px; }
+    .bk-row { margin-bottom: 8px; }
+    .bk-hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 3px; }
+    .bk-lbl { font-size: 11px; color: var(--text); display: flex; align-items: center; gap: 5px; }
+    .zone-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+    .bk-pct { font-size: 11px; font-weight: 700; font-family: var(--font-head); }
+    .bk-track { height: 5px; background: var(--surface3); border-radius: 3px; overflow: hidden; }
+    .bk-fill { height: 100%; border-radius: 3px; transition: width 0.9s cubic-bezier(0.34,1.56,0.64,1); }
+
+    .kondisi-box {
+      padding: 10px 14px; font-size: 11px; color: var(--muted); line-height: 1.6;
+      border-top: 1px solid var(--border);
+    }
+    .kondisi-box strong { color: var(--text); }
+    .warn-box {
+      padding: 8px 14px; font-size: 10px; color: var(--accent2); line-height: 1.5;
+      border-top: 1px solid var(--border); background: rgba(250,204,21,0.04);
+    }
+    .fallback-box { padding: 6px 14px; font-size: 10px; color: var(--muted); border-top: 1px solid var(--border); }
+
+    /* Legend */
+    .leg-row { display: flex; align-items: center; gap: 9px; margin-bottom: 7px; }
+    .leg-sw { width: 11px; height: 11px; border-radius: 2px; flex-shrink: 0; }
+    .leg-lbl { font-size: 11px; color: var(--text); }
+    .leg-sub { font-size: 10px; color: var(--muted); }
+
+    /* Controls */
+    .ctrl-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .ctrl-lbl { font-size: 12px; color: var(--text); }
+    .toggle { position: relative; width: 34px; height: 18px; }
+    .toggle input { opacity: 0; width: 0; height: 0; }
+    .tog-sl {
+      position: absolute; inset: 0; border-radius: 18px;
+      background: var(--surface3); border: 1px solid var(--border);
+      cursor: pointer; transition: 0.25s;
+    }
+    .tog-sl::before {
+      content: ''; position: absolute; width: 12px; height: 12px;
+      left: 2px; top: 2px; background: var(--muted); border-radius: 50%; transition: 0.25s;
+    }
+    .toggle input:checked + .tog-sl { background: rgba(74,222,128,0.2); border-color: var(--accent); }
+    .toggle input:checked + .tog-sl::before { background: var(--accent); transform: translateX(16px); }
+    input[type=range] {
+      width: 100%; -webkit-appearance: none; height: 3px;
+      border-radius: 2px; background: var(--surface3); outline: none; margin: 5px 0;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 13px; height: 13px;
+      border-radius: 50%; background: var(--accent); cursor: pointer;
+    }
+
+    /* Nav */
+    .nav-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+    .nav-btn {
+      padding: 7px 5px; background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 7px; font-size: 11px; color: var(--text); cursor: pointer;
+      transition: all 0.2s; font-family: var(--font-body); text-align: center;
+    }
+    .nav-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* Overlay UI */
+    #coords-bar {
+      position: absolute; bottom: 8px; left: 8px;
+      background: rgba(13,17,23,0.85); backdrop-filter: blur(4px);
+      border: 1px solid var(--border); border-radius: 7px;
+      padding: 4px 10px; font-size: 11px; color: var(--muted);
+      z-index: 500; font-family: monospace; pointer-events: none;
+    }
+    #loading-bar {
+      position: fixed; top: 0; left: 0; height: 3px;
+      background: linear-gradient(90deg, var(--accent), #22c55e);
+      z-index: 9998; width: 0; display: none; transition: width 0.4s;
+    }
+    #prog {
+      position: absolute; top: 62px; left: 50%; transform: translateX(-50%);
+      background: rgba(13,17,23,0.92); backdrop-filter: blur(8px);
+      border: 1px solid rgba(74,222,128,0.3); border-radius: 24px;
+      padding: 8px 18px; font-size: 12px; color: var(--accent);
+      z-index: 800; display: none; align-items: center; gap: 8px;
+      font-family: var(--font-head); font-weight: 600; white-space: nowrap;
+    }
+    #prog.show { display: flex; }
+    .prog-dot { width: 7px; height: 7px; background: var(--accent); border-radius: 50%; animation: blink 0.8s infinite; }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.15} }
+
+    /* Modal */
+    #modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.88);
+      backdrop-filter: blur(8px); z-index: 9999;
+      display: flex; align-items: center; justify-content: center; padding: 20px;
+    }
+    #modal {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 20px; max-width: 460px; width: 100%; padding: 30px;
+      box-shadow: var(--shadow); animation: slideUp 0.35s cubic-bezier(0.16,1,0.3,1);
+    }
+    @keyframes slideUp { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+    .m-icon {
+      width: 46px; height: 46px; background: linear-gradient(135deg,#4ade80,#16a34a);
+      border-radius: 12px; display:flex; align-items:center; justify-content:center;
+      font-size: 21px; margin-bottom: 16px;
+    }
+    .m-title { font-family: var(--font-head); font-size: 20px; font-weight: 800; margin-bottom: 3px; }
+    .m-title span { color: var(--accent); }
+    .m-sub { font-size: 11px; color: var(--muted); margin-bottom: 16px; }
+    .m-disc {
+      background: var(--surface2); border: 1px solid var(--border);
+      border-left: 3px solid var(--accent2); border-radius: 8px;
+      padding: 12px; font-size: 11px; color: var(--muted); line-height: 1.7; margin-bottom: 16px;
+    }
+    .m-disc strong { color: var(--accent2); }
+    .m-attr { font-size: 10px; color: var(--muted); margin-bottom: 16px; line-height: 1.9; }
+    .m-btn {
+      width: 100%; padding: 11px; background: var(--accent); color: #0d1117;
+      font-family: var(--font-head); font-size: 13px; font-weight: 700;
+      border: none; border-radius: 10px; cursor: pointer; transition: all 0.2s;
+    }
+    .m-btn:hover { background: #22c55e; }
+
+    /* Leaflet popup */
+    .leaflet-popup-content-wrapper {
+      background: var(--surface) !important; color: var(--text) !important;
+      border: 1px solid var(--border) !important; border-radius: 12px !important;
+      box-shadow: var(--shadow) !important; padding: 0 !important;
+    }
+    .leaflet-popup-content { margin: 0 !important; padding: 12px 14px !important; font-family: var(--font-body) !important; min-width: 190px; }
+    .leaflet-popup-tip { background: var(--surface) !important; }
+    .leaflet-popup-close-button { color: var(--muted) !important; top: 7px !important; right: 9px !important; }
+    .p-title { font-family: var(--font-head); font-size: 12px; font-weight: 700; color: var(--accent); margin-bottom: 7px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+    .p-row { display: flex; gap: 7px; font-size: 11px; margin-bottom: 5px; align-items:flex-start; }
+    .p-val { font-weight: 600; }
+    .p-warn { font-size: 9px; color: var(--accent2); margin-top: 7px; padding: 4px 7px; background: rgba(250,204,21,0.07); border-radius: 5px; }
+
+    /* Mobile */
+    @media (max-width: 768px) {
+      #sidebar { display: none; }
+      #mob-bar {
+        display: flex !important; position: absolute; bottom: 0; left: 0; right: 0;
+        background: var(--surface); border-top: 1px solid var(--border);
+        padding: 10px 14px; z-index: 600; gap: 8px; align-items: center;
+      }
+      #mob-info { flex: 1; font-size: 12px; }
+      .mob-main { font-family: var(--font-head); font-size: 15px; font-weight: 800; color: var(--accent); }
+      .mob-sub { color: var(--muted); font-size: 11px; }
+      .mob-btn {
+        padding: 8px 12px; background: var(--accent); color: #0d1117;
+        border: none; border-radius: 8px; font-weight: 700; font-size: 12px; cursor: pointer;
+      }
+      .mob-btn.drawing { background: var(--danger); color: #fff; }
+    }
+    @media (min-width: 769px) { #mob-bar { display: none !important; } }
+  </style>
+</head>
+<body>
+
+<div id="loading-bar"></div>
+
+<!-- Modal Disclaimer -->
+<div id="modal-overlay">
+  <div id="modal">
+    <div class="m-icon">🗺️</div>
+    <div class="m-title">Tanah<span>Scan</span></div>
+    <div class="m-sub">Peta Topografi Cikarang · Analisis Area · Edukasi Akademik</div>
+    <div class="m-disc">
+      <strong>⚠️ Disclaimer Penting</strong><br><br>
+      Peta dan data yang ditampilkan bersifat <strong>perkiraan</strong> berdasarkan citra satelit publik (NASADEM/SRTM 30m).
+      Estimasi daya dukung tanah menggunakan pendekatan <strong>heuristik untuk keperluan edukasi</strong>.
+      Hasil ini <strong>TIDAK menggantikan</strong> survei geoteknik lapangan, studi kelayakan, atau perizinan resmi.
+      Pengguna bertanggung jawab penuh atas segala keputusan konstruksi.
+    </div>
+    <div class="m-attr">
+      📡 Sumber Data:<br>
+      © OpenStreetMap contributors (ODbL)<br>
+      © NASA EarthData / USGS (Public Domain)<br>
+      © Open-Elevation API (MIT License)
+    </div>
+    <button class="m-btn" onclick="closeModal()">✅ Saya Memahami & Setuju Melanjutkan</button>
+  </div>
+</div>
+
+<!-- App -->
+<div id="app">
+  <div id="header">
+    <div class="brand">
+      <div class="brand-icon">🏔️</div>
+      <div><div class="brand-name">Tanah<span>Scan</span></div></div>
+      <div class="brand-area">📍 Cikarang, Kab. Bekasi</div>
+    </div>
+    <div class="badge">Edukasi v1.0</div>
+  </div>
+
+  <div id="main">
+    <div id="map"></div>
+
+    <!-- Progress indicator -->
+    <div id="prog">
+      <div class="prog-dot"></div>
+      <span id="prog-text">Mengambil data...</span>
+    </div>
+
+    <div id="coords-bar">— , —</div>
+
+    <!-- Mobile bar -->
+    <div id="mob-bar" style="display:none">
+      <div id="mob-info">
+        <div class="mob-sub">Tap tombol untuk gambar area</div>
+      </div>
+      <button class="mob-btn" id="mob-draw-btn" onclick="startDrawing()">✏️ Gambar</button>
+      <button class="mob-btn" style="background:var(--surface2);color:var(--muted);border:1px solid var(--border)" onclick="clearAll()">🗑️</button>
+    </div>
+
+    <!-- Sidebar -->
+    <div id="sidebar">
+      <div class="sb-scroll">
+
+        <!-- Draw -->
+        <div class="sec">
+          <div class="sec-title">✏️ Gambar Area Analisis</div>
+          <div class="instr-box">
+            <div class="instr-head">🗺️ Cara Menggunakan</div>
+            <div class="instr-step"><div class="step-num">1</div><div>Klik "Mulai Gambar" lalu klik di peta membuat titik-titik batas area</div></div>
+            <div class="instr-step"><div class="step-num">2</div><div>Klik dua kali atau klik titik pertama untuk menutup poligon</div></div>
+            <div class="instr-step"><div class="step-num">3</div><div>Sistem otomatis sampling & analisis seluruh zona dalam area</div></div>
+          </div>
+          <button id="btn-draw" onclick="startDrawing()">✏️ Mulai Gambar Area</button>
+          <button class="btn-ghost" onclick="clearAll()">🗑️ Hapus Area & Reset</button>
+        </div>
+
+        <!-- Result -->
+        <div class="sec">
+          <div class="sec-title">📊 Hasil Analisis Area</div>
+          <div id="result-card">
+            <div class="ph">
+              <div class="ph-icon">📐</div>
+              <div class="ph-text">Gambar area di peta untuk melihat analisis elevasi, breakdown zona, dan estimasi daya dukung tanah</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Legend -->
+        <div class="sec">
+          <div class="sec-title">🎨 Legenda Elevasi</div>
+          <div class="leg-row"><div class="leg-sw" style="background:#e6194B"></div><div><div class="leg-lbl">0–5 mdpl</div><div class="leg-sub">Dataran rendah · rawan genangan</div></div></div>
+          <div class="leg-row"><div class="leg-sw" style="background:#f58231"></div><div><div class="leg-lbl">5–15 mdpl</div><div class="leg-sub">Transisi · drainase sedang</div></div></div>
+          <div class="leg-row"><div class="leg-sw" style="background:#ffe119"></div><div><div class="leg-lbl">15–25 mdpl</div><div class="leg-sub">Relatif stabil</div></div></div>
+          <div class="leg-row"><div class="leg-sw" style="background:#3cb44b"></div><div><div class="leg-lbl">> 25 mdpl</div><div class="leg-sub">Elevasi tinggi · tanah keras</div></div></div>
+        </div>
+
+        <!-- Controls -->
+        <div class="sec">
+          <div class="sec-title">⚙️ Kontrol Layer</div>
+          <div class="ctrl-row">
+            <span class="ctrl-lbl">🗺️ Kontur Topografi</span>
+            <label class="toggle"><input type="checkbox" id="tog-contour" checked onchange="toggleContour(this.checked)"><div class="tog-sl"></div></label>
+          </div>
+          <div class="ctrl-row">
+            <span class="ctrl-lbl">🌡️ Heatmap Sampel</span>
+            <label class="toggle"><input type="checkbox" id="tog-heat" checked onchange="toggleHeat(this.checked)"><div class="tog-sl"></div></label>
+          </div>
+          <div>
+            <div class="ctrl-row" style="margin-bottom:3px">
+              <span class="ctrl-lbl" style="font-size:11px">Opacity Kontur</span>
+              <span id="opacity-val" style="font-size:11px;color:var(--accent)">65%</span>
+            </div>
+            <input type="range" min="10" max="90" value="65" oninput="updateOpacity(this.value)" />
+          </div>
+          <div style="margin-top:10px">
+            <button class="btn-ghost normal" onclick="resetView()">🔄 Reset View Cikarang</button>
+          </div>
+        </div>
+
+        <!-- Quick Nav -->
+        <div class="sec">
+          <div class="sec-title">🏙️ Navigasi Kecamatan</div>
+          <div class="nav-grid">
+            <button class="nav-btn" onclick="flyTo(-6.2614,107.1422)">Cikarang Pusat</button>
+            <button class="nav-btn" onclick="flyTo(-6.2269,107.1128)">Cikarang Barat</button>
+            <button class="nav-btn" onclick="flyTo(-6.2539,107.1758)">Cikarang Timur</button>
+            <button class="nav-btn" onclick="flyTo(-6.3011,107.1553)">Cikarang Selatan</button>
+            <button class="nav-btn" onclick="flyTo(-6.1933,107.1311)">Cikarang Utara</button>
+            <button class="nav-btn" onclick="flyTo(-6.2833,107.0917)">Tambun Selatan</button>
+          </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="sec">
+          <div style="font-size:10px;color:var(--muted);line-height:1.8">
+            © 2026 Proyek Akademik TanahScan<br>
+            Data: OSM · NASA SRTM · Open-Elevation API<br>
+            Untuk keperluan edukasi — bukan survei resmi
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Scripts dimuat di akhir agar DOM & dependencies siap -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
+<script>
+/* ═══════════════════════════════════════════════════
+   TanahScan – Cikarang Edition
+   Metode: Draw Polygon → Grid Sampling → Area Analysis
+   ═══════════════════════════════════════════════════ */
+
+const CIKARANG  = [-6.2614, 107.1422];
+const ZOOM      = 13;
+const GRID_SIZE = 4; // 4×4 = max 16 sampling points
+
+const ZONES = [
+  { max: 5,        color: '#e6194B', label: 'Sangat Rendah', beban: '80–120 kPa',  badge: 'r',
+    kondisi: 'Dataran aluvial rendah. Rawan genangan dan banjir musiman. Tanah lunak, daya dukung sangat terbatas. Disarankan pondasi dalam atau perbaikan tanah sebelum konstruksi.' },
+  { max: 15,       color: '#f58231', label: 'Rendah',        beban: '100–140 kPa', badge: 'r',
+    kondisi: 'Zona transisi dataran. Drainase sedang. Perlu penyelidikan tanah sebelum pembangunan. Pondasi rakit atau cerucuk umumnya direkomendasikan.' },
+  { max: 25,       color: '#ffe119', label: 'Sedang',        beban: '120–180 kPa', badge: 'y',
+    kondisi: 'Elevasi sedang, relatif stabil. Tanah cukup padat, drainase baik untuk konstruksi ringan–sedang. Pondasi dangkal umumnya memadai.' },
+  { max: Infinity, color: '#3cb44b', label: 'Tinggi',        beban: '180–250 kPa', badge: 'g',
+    kondisi: 'Elevasi tinggi, tanah cenderung keras dan padat. Daya dukung baik untuk berbagai jenis konstruksi. Tetap perhatikan kestabilan lereng jika ada.' },
+];
+
+function getZone(e) { return ZONES.find(z => e <= z.max) || ZONES[3]; }
+
+// ── Map ──────────────────────────────────────────
+const map = L.map('map', { center: CIKARANG, zoom: ZOOM, minZoom: 10, maxZoom: 18, zoomControl: false });
+L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors', maxZoom: 19,
+}).addTo(map);
+
+const topoLayer = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+  attribution: 'Map data: © OpenStreetMap contributors, SRTM | © OpenTopoMap (CC-BY-SA)',
+  maxZoom: 17, opacity: 0.65,
+}).addTo(map);
+
+// Area label
+L.marker(CIKARANG, {
+  icon: L.divIcon({ className: '', iconAnchor: [55,10],
+    html: `<div style="font-family:Syne,sans-serif;font-size:11px;font-weight:700;color:#4ade80;
+      background:rgba(13,17,23,0.82);border:1px solid rgba(74,222,128,0.28);
+      border-radius:6px;padding:2px 9px;white-space:nowrap;pointer-events:none">
+      📍 Cikarang, Kab. Bekasi</div>` }),
+  interactive: false,
+}).addTo(map);
+
+map.on('mousemove', e =>
+  document.getElementById('coords-bar').textContent =
+    `${e.latlng.lat.toFixed(5)}, ${e.latlng.lng.toFixed(5)}`);
+
+// ── Layers ───────────────────────────────────────
+const drawnItems = new L.FeatureGroup().addTo(map);
+const heatGroup  = new L.FeatureGroup().addTo(map);
+let heatVisible  = true;
+let drawHandler  = null;
+let isDrawing    = false;
+let activePolygon = null;
+
+// ── Drawing ──────────────────────────────────────
+function startDrawing() {
+  if (isDrawing) {
+    drawHandler && drawHandler.disable();
+    drawHandler = null;
+    isDrawing = false;
+    setDrawBtn(false);
+    return;
+  }
+  clearAll(false);
+  isDrawing = true;
+  setDrawBtn(true);
+
+  drawHandler = new L.Draw.Polygon(map, {
+    shapeOptions: {
+      color: '#4ade80', fillColor: '#4ade80',
+      fillOpacity: 0.1, weight: 2, dashArray: '7,4',
+    },
+    metric: true,
+    icon: new L.DivIcon({ iconSize: new L.Point(9,9), className: 'leaflet-div-icon leaflet-editing-icon' }),
+  });
+  drawHandler.enable();
+}
+
+function setDrawBtn(drawing) {
+  const b = document.getElementById('btn-draw');
+  const mb = document.getElementById('mob-draw-btn');
+  if (drawing) {
+    b.textContent = '⏹ Hentikan Menggambar';
+    b.classList.add('drawing');
+    mb && (mb.textContent = '⏹ Stop') && mb.classList.add('drawing');
+  } else {
+    b.textContent = '✏️ Mulai Gambar Area';
+    b.classList.remove('drawing');
+    mb && (mb.textContent = '✏️ Gambar') && mb.classList.remove('drawing');
+  }
+}
+
+map.on(L.Draw.Event.CREATED, async function(e) {
+  isDrawing = false;
+  setDrawBtn(false);
+  drawHandler = null;
+  activePolygon = e.layer;
+  activePolygon.setStyle({ color: '#4ade80', fillColor: '#4ade80', fillOpacity: 0.07, weight: 2 });
+  drawnItems.addLayer(activePolygon);
+  await analyzeArea(activePolygon);
+});
+
+map.on(L.Draw.Event.DRAWSTOP, () => {
+  if (isDrawing) { isDrawing = false; setDrawBtn(false); }
+});
+
+// ── Analysis ─────────────────────────────────────
+async function analyzeArea(polygon) {
+  const bounds  = polygon.getBounds();
+  const latlngs = polygon.getLatLngs()[0];
+  const pts     = sampleGrid(bounds, latlngs, GRID_SIZE);
+
+  setCardLoading(pts.length);
+  showProg(`Menyiapkan ${pts.length} titik sampel...`);
+  heatGroup.clearLayers();
+
+  const results = [];
+  let fallbackUsed = false;
+
+  for (let i = 0; i < pts.length; i++) {
+    updateProg(i+1, pts.length);
+    const { lat, lng } = pts[i];
+    try {
+      const elev = await fetchElev(lat, lng);
+      results.push({ lat, lng, elev });
+    } catch {
+      fallbackUsed = true;
+      results.push({ lat, lng, elev: fallback(lat, lng) });
+    }
+  }
+
+  hideProg();
+
+  // Heatmap dots
+  if (heatVisible) renderHeat(results);
+
+  // Stats
+  const elevs = results.map(r => r.elev);
+  const avg   = Math.round(elevs.reduce((a,b)=>a+b,0)/elevs.length);
+  const min   = Math.min(...elevs);
+  const max   = Math.max(...elevs);
+
+  // Breakdown
+  let cR=0, cS=0, cT=0;
+  results.forEach(r => {
+    const z = getZone(r.elev);
+    if (z.badge==='r') cR++; else if (z.badge==='y') cS++; else cT++;
+  });
+  const n = results.length;
+  const bk = {
+    r: Math.round(cR/n*100),
+    s: Math.round(cS/n*100),
+    t: Math.round(cT/n*100),
+  };
+
+  const avgZone = getZone(avg);
+  activePolygon.setStyle({ color: avgZone.color, fillColor: avgZone.color, fillOpacity: 0.09, weight: 2.5 });
+
+  showResult(avg, min, max, bk, avgZone, n, fallbackUsed);
+  showPopup(polygon.getBounds().getCenter(), avg, min, max, bk, avgZone);
+
+  // Mobile
+  document.getElementById('mob-info').innerHTML = `
+    <div class="mob-main">${avg} mdpl rata-rata</div>
+    <div class="mob-sub">${avgZone.beban} · R:${bk.r}% S:${bk.s}% T:${bk.t}%</div>`;
+}
+
+// ── Grid Sampling ────────────────────────────────
+function sampleGrid(bounds, latlngs, g) {
+  const s=bounds.getSouth(), n=bounds.getNorth(), w=bounds.getWest(), e=bounds.getEast();
+  const dlat=(n-s)/(g+1), dlng=(e-w)/(g+1);
+  const pts=[];
+  for (let i=1;i<=g;i++) for (let j=1;j<=g;j++) {
+    const lat=s+dlat*i, lng=w+dlng*j;
+    if (pip(lat,lng,latlngs)) pts.push({lat,lng});
+  }
+  if (pts.length<3) {
+    const cl=(s+n)/2, cg=(w+e)/2;
+    pts.push({lat:cl,lng:cg},{lat:(cl+n)/2,lng:(cg+e)/2},{lat:(cl+s)/2,lng:(cg+w)/2});
+  }
+  return pts;
+}
+
+// Point-in-polygon ray casting
+function pip(lat,lng,poly) {
+  let inside=false;
+  const n=poly.length;
+  for (let i=0,j=n-1;i<n;j=i++) {
+    const xi=poly[i].lat,yi=poly[i].lng,xj=poly[j].lat,yj=poly[j].lng;
+    if (((yi>lng)!==(yj>lng))&&(lat<(xj-xi)*(lng-yi)/(yj-yi)+xi)) inside=!inside;
+  }
+  return inside;
+}
+
+// ── API & Fallback ───────────────────────────────
+async function fetchElev(lat, lng) {
+  const r = await fetch(
+    `https://api.open-elevation.com/api/v1/lookup?locations=${lat.toFixed(6)},${lng.toFixed(6)}`,
+    { signal: AbortSignal.timeout(7000) }
+  );
+  if (!r.ok) throw new Error();
+  const d = await r.json();
+  return d.results[0].elevation;
+}
+
+function fallback(lat, lng) {
+  // Cikarang: elevasi rata-rata 10-22m, sedikit lebih tinggi ke selatan
+  const s = (lat-(-6.35))/((-6.15)-(-6.35));
+  const l = (lng-107.08)/(107.22-107.08);
+  return Math.max(3, Math.round(10 + s*5 + l*4 + (Math.random()*6-3)));
+}
+
+// ── Heatmap ──────────────────────────────────────
+function renderHeat(results) {
+  results.forEach(r => {
+    const z = getZone(r.elev);
+    L.circleMarker([r.lat,r.lng],{
+      radius:8, fillColor:z.color, fillOpacity:0.8, color:'#0d1117', weight:1.5,
+    })
+    .bindTooltip(`${r.elev} mdpl · ${z.label}`,{direction:'top',offset:[0,-7]})
+    .addTo(heatGroup);
+  });
+}
+
+// ── UI ───────────────────────────────────────────
+function setCardLoading(n) {
+  const c = document.getElementById('result-card');
+  c.className = 'loading';
+  c.innerHTML = `<div class="ph"><div class="ph-icon">⏳</div><div class="ph-text">Menganalisis ${n} titik sampel dalam area...<br>Mohon tunggu sebentar.</div></div>`;
+}
+
+function showResult(avg, min, max, bk, zone, n, fallback) {
+  const c = document.getElementById('result-card');
+  c.className = 'active';
+  const vc = zone.badge==='g'?'g':zone.badge==='y'?'y':'r';
+
+  c.innerHTML = `
+    <div class="stat-grid">
+      <div class="stat-cell">
+        <div class="stat-lbl">Elevasi Rata-rata</div>
+        <div class="stat-val ${vc}">${avg}</div>
+        <div class="stat-sub">mdpl</div>
+      </div>
+      <div class="stat-cell">
+        <div class="stat-lbl">Daya Dukung Est.</div>
+        <div class="stat-val ${vc}" style="font-size:13px">${zone.beban}</div>
+        <div class="stat-sub">${zone.label}</div>
+      </div>
+      <div class="stat-cell">
+        <div class="stat-lbl">Rentang Elevasi</div>
+        <div class="stat-val b" style="font-size:14px">${min}–${max}</div>
+        <div class="stat-sub">mdpl</div>
+      </div>
+      <div class="stat-cell">
+        <div class="stat-lbl">Titik Dianalisis</div>
+        <div class="stat-val" style="color:var(--text)">${n}</div>
+        <div class="stat-sub">sampel</div>
+      </div>
+    </div>
+
+    <div class="bk">
+      <div class="bk-title">Distribusi Zona dalam Area</div>
+      <div class="bk-row">
+        <div class="bk-hdr">
+          <span class="bk-lbl"><span class="zone-dot" style="background:#e6194B"></span>Zona Rendah (0–15 mdpl)</span>
+          <span class="bk-pct" style="color:#f87171">${bk.r}%</span>
+        </div>
+        <div class="bk-track"><div class="bk-fill" style="width:${bk.r}%;background:#e6194B"></div></div>
+      </div>
+      <div class="bk-row">
+        <div class="bk-hdr">
+          <span class="bk-lbl"><span class="zone-dot" style="background:#ffe119"></span>Zona Sedang (15–25 mdpl)</span>
+          <span class="bk-pct" style="color:#facc15">${bk.s}%</span>
+        </div>
+        <div class="bk-track"><div class="bk-fill" style="width:${bk.s}%;background:#ffe119"></div></div>
+      </div>
+      <div class="bk-row" style="margin-bottom:0">
+        <div class="bk-hdr">
+          <span class="bk-lbl"><span class="zone-dot" style="background:#3cb44b"></span>Zona Tinggi (>25 mdpl)</span>
+          <span class="bk-pct" style="color:#4ade80">${bk.t}%</span>
+        </div>
+        <div class="bk-track"><div class="bk-fill" style="width:${bk.t}%;background:#3cb44b"></div></div>
+      </div>
+    </div>
+
+    <div class="kondisi-box"><strong>📝 Kondisi Dominan:</strong><br>${zone.kondisi}</div>
+    <div class="warn-box">⚠️ Data ini bersifat perkiraan untuk keperluan edukasi. Bukan pengganti survei geoteknik resmi.</div>
+    ${fallback?`<div class="fallback-box">⚡ Sebagian titik menggunakan estimasi lokal (API timeout)</div>`:''}
+  `;
+}
+
+function showPopup(latlng, avg, min, max, bk, zone) {
+  L.popup({ maxWidth: 230 })
+    .setLatLng(latlng)
+    .setContent(`
+      <div class="p-title">📊 Ringkasan Area</div>
+      <div class="p-row">📏 <span class="p-val">Rata-rata: ${avg} mdpl (${zone.label})</span></div>
+      <div class="p-row">📉 <span class="p-val">Rentang: ${min} – ${max} mdpl</span></div>
+      <div class="p-row">🏗️ <span class="p-val">Est. Beban: ${zone.beban}</span></div>
+      <div style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.07)">
+        <div class="p-row">🔴 <span>Rendah: <strong>${bk.r}%</strong></span></div>
+        <div class="p-row">🟡 <span>Sedang: <strong>${bk.s}%</strong></span></div>
+        <div class="p-row">🟢 <span>Tinggi: <strong>${bk.t}%</strong></span></div>
+      </div>
+      <div class="p-warn">⚠️ Perkiraan edukatif, bukan survei resmi</div>
+    `)
+    .openOn(map);
+}
+
+// ── Progress ─────────────────────────────────────
+function showProg(t) { document.getElementById('prog').classList.add('show'); document.getElementById('prog-text').textContent=t; }
+function updateProg(d,t) { document.getElementById('prog-text').textContent=`Mengambil data titik ${d} / ${t}...`; }
+function hideProg() { document.getElementById('prog').classList.remove('show'); }
+
+// ── Controls ─────────────────────────────────────
+function clearAll(resetDraw=true) {
+  drawnItems.clearLayers(); heatGroup.clearLayers();
+  activePolygon=null; map.closePopup();
+  if (resetDraw) { isDrawing=false; setDrawBtn(false); drawHandler&&drawHandler.disable(); drawHandler=null; }
+  const c=document.getElementById('result-card');
+  c.className=''; c.innerHTML=`<div class="ph"><div class="ph-icon">📐</div><div class="ph-text">Gambar area di peta untuk melihat analisis elevasi, breakdown zona, dan estimasi daya dukung tanah</div></div>`;
+  document.getElementById('mob-info').innerHTML=`<div class="mob-sub">Tap tombol untuk gambar area</div>`;
+}
+
+function toggleContour(on) { on?map.addLayer(topoLayer):map.removeLayer(topoLayer); }
+function toggleHeat(on) { heatVisible=on; on?map.addLayer(heatGroup):map.removeLayer(heatGroup); }
+function updateOpacity(v) { document.getElementById('opacity-val').textContent=v+'%'; topoLayer.setOpacity(v/100); }
+function resetView() { map.flyTo(CIKARANG, ZOOM, {duration:1.2}); }
+function flyTo(lat,lng) { map.flyTo([lat,lng], 14, {duration:1}); }
+
+function closeModal() {
+  const o=document.getElementById('modal-overlay');
+  o.style.transition='opacity 0.3s'; o.style.opacity='0';
+  setTimeout(()=>o.remove(),300);
+}
+</script>
+</body>
+</html>
